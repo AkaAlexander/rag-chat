@@ -78,3 +78,10 @@ it("reports exhausted API credit separately from temporary throttling", async ()
   const event = JSON.parse(await (await POST(request())).text());
   expect(event.error).toBe("API credits are exhausted. Check your account billing.");
 });
+
+it("explains invalid model JSON without exposing its content", async () => {
+  vi.stubEnv("LLM_PROVIDER", "ollama");
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ message: { content: "invalid private content" } })));
+  const event = JSON.parse(await (await POST(request())).text());
+  expect(event.error).toBe("The model returned an invalid response format. Please try the question again.");
+});

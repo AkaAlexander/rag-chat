@@ -2,6 +2,7 @@ import { answerQuestion } from "../../../lib/rag/answer";
 import { readConfig } from "../../../lib/config";
 import { allowRequest } from "../../../lib/rate-limit";
 import { chatSchema } from "../../../lib/schemas";
+import { ZodError } from "zod";
 
 export async function POST(request: Request) {
   const ip = readConfig().TRUST_PROXY === "true"
@@ -27,7 +28,11 @@ export async function POST(request: Request) {
         controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
         if (next.done) controller.close();
       } catch (cause) {
-        const error = cause instanceof Error && "status" in cause && cause.status === 429
+        const error = signal.aborted
+          ? "The model took too long to respond. Try again with a shorter conversation."
+          : cause instanceof SyntaxError || cause instanceof ZodError
+          ? "The model returned an invalid response format. Please try the question again."
+          : cause instanceof Error && "status" in cause && cause.status === 429
           ? rateLimitMessage(cause)
           : true;
         controller.enqueue(encoder.encode(JSON.stringify({ error }) + "\n"));
