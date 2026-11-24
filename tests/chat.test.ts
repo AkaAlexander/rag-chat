@@ -65,7 +65,7 @@ it("explains how to index the first document when the library is empty", async (
 
 it("signals interrupted responses without exposing upstream details", async () => {
   vi.stubEnv("LLM_PROVIDER", "ollama");
-  vi.stubGlobal("fetch", vi.fn(async () => new Response('{"error":"private detail"}')));
+  vi.stubGlobal("fetch", vi.fn(async () => new Response('{"error":"private detail"}', { status: 503 })));
   expect(await (await POST(request())).text()).toBe('{"error":true}\n');
 });
 

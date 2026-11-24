@@ -12,6 +12,7 @@ const chunkSchema = z.object({
 export function ollamaProvider(model: string, baseUrl: string): LLMProvider {
   const url = new URL("api/chat", baseUrl.replace(/\/?$/, "/"));
   async function complete(message: ChatMessage, system: string, signal: AbortSignal, options: object) {
+    signal.throwIfAborted();
     const response = await fetch(url, {
       method: "POST", signal, headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model, stream: false,
@@ -22,17 +23,37 @@ export function ollamaProvider(model: string, baseUrl: string): LLMProvider {
     if (!response.ok) throw new Error("Ollama unavailable");
     return (await response.json()).message;
   }
+  async function validated<T>(message: ChatMessage, system: string, signal: AbortSignal,
+    options: object, parse: (reply: unknown) => T): Promise<T> {
+    const reply = await complete(message, system, signal, options);
+    try {
+      return parse(reply);
+    } catch (error) {
+      if (!(error instanceof SyntaxError || error instanceof z.ZodError)) throw error;
+    }
+    // One format-repair attempt shares the original cancellation and deadline.
+    const repaired = await complete(message,
+      system + "\nThe previous output was invalid. Return a complete response matching the requested schema.",
+      signal, { ...options, ...(model.split(":")[0] === "qwen3" ? { think: false } : {}) });
+    return parse(repaired);
+  }
   return {
     async structured(message, system, signal) {
-      const reply = await complete(message, system, signal, {
+      return validated(message, system, signal, {
         format: answerFormat, ...(model.split(":")[0] === "qwen3" ? { think: true } : {}),
+      }, reply => {
+        const output = z.object({ content: z.string() }).parse(reply);
+        return answerSchema.parse(JSON.parse(finalAnswer(output.content)));
       });
-      return answerSchema.parse(JSON.parse(finalAnswer(reply.content)));
     },
     async requestSearch(message, system, signal) {
-      const reply = await complete(message, system, signal, { tools: [{ type: "function", function: searchTool }] });
-      const call = reply.tool_calls?.[0]?.function;
-      return call ? searchQuery(call.name, call.arguments) : null;
+      return validated(message, system, signal, { tools: [{ type: "function", function: searchTool }] }, reply => {
+        const output = z.object({ tool_calls: z.array(z.object({
+          function: z.object({ name: z.literal("search_documents"), arguments: z.unknown() }),
+        })).optional() }).parse(reply);
+        const call = output.tool_calls?.[0]?.function;
+        return call ? searchQuery(call.name, call.arguments) : null;
+      });
     },
     async *stream(messages, signal, systemPrompt) {
       const response = await fetch(url, {
