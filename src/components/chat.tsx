@@ -100,7 +100,9 @@ export default function Chat() {
             <h2 className="mb-1 text-xs font-semibold">{message.role === "user" ? "You" : "Assistant"}</h2>
             <p className="whitespace-pre-wrap wrap-anywhere">{message.content}</p>
             {message.confidence && <p className="mt-2 text-xs text-stone-600">
-              Estimated confidence · {confidenceLabels[message.confidence]}
+              {message.citations?.length
+                ? `Estimated confidence · ${confidenceLabels[message.confidence]}`
+                : "Insufficient evidence"}
             </p>}
             {message.citations?.map(source => (
               <details key={source.id} className="mt-3 border-t border-stone-200 pt-2 text-sm">
