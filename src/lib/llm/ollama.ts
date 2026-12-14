@@ -10,13 +10,14 @@ const chunkSchema = z.object({
 });
 
 export function ollamaProvider(model: string, baseUrl: string): LLMProvider {
+  const supportsThinking = ["qwen3", "qwen3.5"].includes(model.split(":")[0]);
   const url = new URL("api/chat", baseUrl.replace(/\/?$/, "/"));
   async function complete(message: ChatMessage, system: string, signal: AbortSignal, options: object) {
     signal.throwIfAborted();
     const response = await fetch(url, {
       method: "POST", signal, headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model, stream: false,
-        ...(model.split(":")[0] === "qwen3" ? { think: false } : {}),
+        ...(supportsThinking ? { think: false } : {}),
         options: { temperature: 0, num_predict: 3072 }, ...options,
         messages: [{ role: "system", content: system }, message] }),
     });
@@ -34,13 +35,13 @@ export function ollamaProvider(model: string, baseUrl: string): LLMProvider {
     // One format-repair attempt shares the original cancellation and deadline.
     const repaired = await complete(message,
       system + "\nThe previous output was invalid. Return a complete response matching the requested schema.",
-      signal, { ...options, ...(model.split(":")[0] === "qwen3" ? { think: false } : {}) });
+      signal, { ...options, ...(supportsThinking ? { think: false } : {}) });
     return parse(repaired);
   }
   return {
     async structured(message, system, signal) {
       return validated(message, system, signal, {
-        format: answerFormat, ...(model.split(":")[0] === "qwen3" ? { think: true } : {}),
+        format: answerFormat, ...(supportsThinking ? { think: true } : {}),
       }, reply => {
         const output = z.object({ content: z.string() }).parse(reply);
         return answerSchema.parse(JSON.parse(finalAnswer(output.content)));
@@ -61,7 +62,7 @@ export function ollamaProvider(model: string, baseUrl: string): LLMProvider {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           model, stream: true,
-          ...(model.split(":")[0] === "qwen3" ? { think: false } : {}),
+          ...(supportsThinking ? { think: false } : {}),
           options: { num_predict: 2048, temperature: 0 },
           messages: [{ role: "system", content: systemPrompt }, ...messages],
         }),

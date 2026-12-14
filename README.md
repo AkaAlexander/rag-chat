@@ -10,7 +10,7 @@ Use Node.js 24 and npm. For the default configuration, start Ollama and download
 node --version
 npm.cmd --version
 ollama --version
-ollama pull qwen3:4b
+ollama pull qwen3.5:4b
 ```
 
 Open PowerShell in the directory containing `package.json` and run:

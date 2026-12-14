@@ -5,7 +5,7 @@ const configSchema = z.object({
   TRUST_PROXY: z.enum(["true", "false"]).default("false"),
   LLM_PROVIDER: z.enum(["ollama", "anthropic", "openai"]).default("ollama"),
   OLLAMA_BASE_URL: z.url({ protocol: /^https?$/ }).default("http://localhost:11434"),
-  OLLAMA_MODEL: model.default("qwen3:4b"),
+  OLLAMA_MODEL: model.default("qwen3.5:4b"),
   ANTHROPIC_MODEL: model.default("claude-sonnet-5-5"),
   OPENAI_MODEL: model.default("gpt-4.1-mini"),
   ANTHROPIC_API_KEY: z.string().trim().optional(),
